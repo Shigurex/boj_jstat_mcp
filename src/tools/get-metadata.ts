@@ -9,14 +9,22 @@ export const getMetadataSchema = {
     .enum(["jp", "en"])
     .optional()
     .describe("Language: 'jp' (Japanese, default) or 'en' (English)"),
+  limit: z
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .describe(
+      "Maximum number of series entries to return. Defaults to 200. Large databases (e.g. CO/Tankan has 168k entries) require this to avoid overwhelming responses.",
+    ),
 };
 
 export function registerGetMetadata(server: McpServer): void {
   server.tool(
     "boj_get_metadata",
-    "Get metadata (series codes, names, units, frequencies, layer structure) for a BOJ database. Use this to discover available series codes and understand the database structure before fetching actual data.",
+    "Get metadata (series codes, names, units, frequencies, layer structure) for a BOJ database. Use this to discover available series codes and understand the database structure before fetching actual data. NOTE: Large databases like CO (Tankan, 168k series) require a small limit (e.g. 20-50) to avoid overwhelming responses — use layer-based queries to navigate them.",
     getMetadataSchema,
-    async ({ db, lang }) => {
+    async ({ db, lang, limit = 200 }) => {
       try {
         const response = await getMetadata({ db, lang });
 
@@ -32,9 +40,11 @@ export function registerGetMetadata(server: McpServer): void {
           };
         }
 
+        const totalCount = metaObjects.length;
+        const displayObjects = metaObjects.slice(0, limit);
         const isJa = !lang || lang === "jp";
 
-        const lines = metaObjects.map((m) => {
+        const lines = displayObjects.map((m) => {
           const name = isJa
             ? m.NAME_OF_TIME_SERIES_J || m.NAME_OF_TIME_SERIES || ""
             : m.NAME_OF_TIME_SERIES || "";
@@ -56,7 +66,11 @@ export function registerGetMetadata(server: McpServer): void {
           return parts.join("\n");
         });
 
-        const header = `Database: ${db} | Total entries: ${metaObjects.length}\nGenerated: ${response.DATE}\n`;
+        const truncationNote =
+          totalCount > limit
+            ? `\n[Showing ${limit} of ${totalCount} entries. Pass a higher limit or use boj_get_data_code/boj_get_data_layer to query specific series.]\n`
+            : "";
+        const header = `Database: ${db} | Total entries: ${totalCount}\nGenerated: ${response.DATE}${truncationNote}\n`;
 
         return {
           content: [

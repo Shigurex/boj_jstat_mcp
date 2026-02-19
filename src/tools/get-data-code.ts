@@ -19,12 +19,12 @@ export const getDataCodeSchema = {
     .string()
     .optional()
     .describe(
-      "Start date. Format depends on frequency: YYYY (annual), YYYYHH (semi-annual, HH=01|02), YYYYQQ (quarterly, QQ=01-04), YYYYMM (monthly/weekly/daily)",
+      "Start date. Format: YYYY (annual), YYYYHH (semi-annual), YYYYQQ (quarterly), YYYYMM (monthly). YYYY-MM-DD and YYYYMMDD are auto-converted to YYYYMM for monthly series (e.g. FM08 FX).",
     ),
   endDate: z
     .string()
     .optional()
-    .describe("End date. Same format as startDate."),
+    .describe("End date. Same format as startDate. Auto-conversion applies."),
   startPosition: z
     .number()
     .int()

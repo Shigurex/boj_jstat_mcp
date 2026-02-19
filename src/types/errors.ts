@@ -36,7 +36,8 @@ export class BojApiError extends Error {
   ) {
     const description =
       BOJ_ERROR_MESSAGES[messageId] || `Unknown error: ${messageId}`;
-    super(`BOJ API Error [${messageId}]: ${description}`);
+    const detail = originalMessage && originalMessage !== description ? ` (${originalMessage})` : "";
+    super(`BOJ API Error [${messageId}]: ${description}${detail}`);
     this.name = "BojApiError";
   }
 }
