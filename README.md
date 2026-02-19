@@ -45,7 +45,7 @@ Get metadata (series codes, names, units, frequencies, layer structure) for a da
 | Parameter | Required | Description                    |
 | --------- | -------- | ------------------------------ |
 | `db`      | Yes      | Database code (e.g. `CO`)      |
-| `lang`    | No       | `jp` (default) or `en`        |
+| `lang`    | No       | `jp` (default) or `en`         |
 
 ### `boj_get_data_code`
 
@@ -67,8 +67,8 @@ Fetch time series data by hierarchical layer. Supports wildcard `*`. Max 1,250 s
 | Parameter       | Required | Description                                                  |
 | --------------- | -------- | ------------------------------------------------------------ |
 | `db`            | Yes      | Database code                                                |
-| `layer`         | Yes      | Comma-separated layer values (e.g. `1,1,1`), `*` for all    |
-| `frequency`     | Yes      | `CY`, `FY`, `CH`, `FH`, `Q`, `M`, `W`, or `D`              |
+| `layer`         | Yes      | Comma-separated layer values (e.g. `1,1,1`), `*` for all     |
+| `frequency`     | Yes      | `CY`, `FY`, `CH`, `FH`, `Q`, `M`, `W`, or `D`                |
 | `lang`          | No       | `jp` (default) or `en`                                       |
 | `startDate`     | No       | Start date                                                   |
 | `endDate`       | No       | End date                                                     |
