@@ -20,10 +20,13 @@ export const getMetadataSchema = {
 };
 
 export function registerGetMetadata(server: McpServer): void {
-  server.tool(
+  server.registerTool(
     "boj_get_metadata",
-    "Get metadata (series codes, names, units, frequencies, layer structure) for a BOJ database. Use this to discover available series codes and understand the database structure before fetching actual data. NOTE: Large databases like CO (Tankan, 168k series) require a small limit (e.g. 20-50) to avoid overwhelming responses — use layer-based queries to navigate them.",
-    getMetadataSchema,
+    {
+      description:
+        "Get metadata (series codes, names, units, frequencies, layer structure) for a BOJ database. Use this to discover available series codes and understand the database structure before fetching actual data. NOTE: Large databases like CO (Tankan, 168k series) require a small limit (e.g. 20-50) to avoid overwhelming responses — use layer-based queries to navigate them.",
+      inputSchema: getMetadataSchema,
+    },
     async ({ db, lang, limit = 200 }) => {
       try {
         const response = await getMetadata({ db, lang });

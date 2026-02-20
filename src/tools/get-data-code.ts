@@ -34,10 +34,13 @@ export const getDataCodeSchema = {
 };
 
 export function registerGetDataCode(server: McpServer): void {
-  server.tool(
+  server.registerTool(
     "boj_get_data_code",
-    "Fetch time series data by series code(s). All specified codes must share the same frequency. Returns up to 250 series / 60,000 data points per request. Use NEXTPOSITION for pagination if needed.",
-    getDataCodeSchema,
+    {
+      description:
+        "Fetch time series data by series code(s). All specified codes must share the same frequency. Returns up to 250 series / 60,000 data points per request. Use NEXTPOSITION for pagination if needed.",
+      inputSchema: getDataCodeSchema,
+    },
     async ({ db, code, lang, startDate, endDate, startPosition }) => {
       try {
         const response = await getDataCode({

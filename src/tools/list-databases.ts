@@ -14,10 +14,13 @@ export const listDatabasesSchema = {
 };
 
 export function registerListDatabases(server: McpServer): void {
-  server.tool(
+  server.registerTool(
     "boj_list_databases",
-    "List all available BOJ statistical databases. Use this first to find the correct DB code before querying data. No API call needed — uses a static list of 40+ databases.",
-    listDatabasesSchema,
+    {
+      description:
+        "List all available BOJ statistical databases. Use this first to find the correct DB code before querying data. No API call needed — uses a static list of 40+ databases.",
+      inputSchema: listDatabasesSchema,
+    },
     async ({ category, search }) => {
       let results = DATABASES;
 

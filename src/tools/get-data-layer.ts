@@ -39,10 +39,13 @@ export const getDataLayerSchema = {
 };
 
 export function registerGetDataLayer(server: McpServer): void {
-  server.tool(
+  server.registerTool(
     "boj_get_data_layer",
-    "Fetch time series data by layer (hierarchical structure). Useful for browsing data by category within a database. Supports wildcard '*'. Returns up to 1,250 series / 60,000 data points per request.",
-    getDataLayerSchema,
+    {
+      description:
+        "Fetch time series data by layer (hierarchical structure). Useful for browsing data by category within a database. Supports wildcard '*'. Returns up to 1,250 series / 60,000 data points per request.",
+      inputSchema: getDataLayerSchema,
+    },
     async ({ db, layer, frequency, lang, startDate, endDate, startPosition }) => {
       try {
         const response = await getDataLayer({
