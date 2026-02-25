@@ -32,6 +32,10 @@ const RETRY_DELAY_MS = 3000;
 const MAX_RETRIES = 2;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const COMPACT_DATE_RE = /^\d{8}$/;
+const INVALID_INPUT_ID = "M181001E";
+const SERIES_CODE_NOT_FOUND_ID = "M181013E";
+const MAX_AUTOFIX_METADATA_SIZE = 5000;
+const MAX_SUGGESTIONS = 3;
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -90,6 +94,101 @@ function normalizeCommonDateInput(
   return normalizeDateForBoj(trimmed, targetFormat) ?? undefined;
 }
 
+function splitSeriesCodes(code: string): string[] {
+  return code
+    .split(",")
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0);
+}
+
+function sanitizeSeriesCodeInput(code: string): string {
+  const sanitized = splitSeriesCodes(code)
+    .map((item) => item.replace(/[<>"!|\\;'\s]/g, "").trim())
+    .filter((item) => item.length > 0);
+  return sanitized.join(",");
+}
+
+function normalizeSeriesCode(code: string, db: string): string {
+  const compact = code.toUpperCase().replace(/[^A-Z0-9@]/g, "");
+  const dbToken = db.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (dbToken && compact.startsWith(dbToken)) {
+    return compact.slice(dbToken.length);
+  }
+  return compact;
+}
+
+function commonPrefixLength(a: string, b: string): number {
+  const length = Math.min(a.length, b.length);
+  for (let i = 0; i < length; i++) {
+    if (a[i] !== b[i]) return i;
+  }
+  return length;
+}
+
+function levenshteinDistance(a: string, b: string): number {
+  const rows = a.length + 1;
+  const cols = b.length + 1;
+  const dp = Array.from({ length: rows }, () => Array<number>(cols).fill(0));
+
+  for (let i = 0; i < rows; i++) dp[i][0] = i;
+  for (let j = 0; j < cols; j++) dp[0][j] = j;
+
+  for (let i = 1; i < rows; i++) {
+    for (let j = 1; j < cols; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      dp[i][j] = Math.min(
+        dp[i - 1][j] + 1,
+        dp[i][j - 1] + 1,
+        dp[i - 1][j - 1] + cost,
+      );
+    }
+  }
+
+  return dp[a.length][b.length];
+}
+
+function similarityScore(a: string, b: string): number {
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+
+  const maxLength = Math.max(a.length, b.length);
+  const editScore = 1 - levenshteinDistance(a, b) / maxLength;
+  const prefixScore = commonPrefixLength(a, b) / maxLength;
+  const containsBonus = a.includes(b) || b.includes(a) ? 0.15 : 0;
+  return Math.min(1, editScore * 0.75 + prefixScore * 0.25 + containsBonus);
+}
+
+function rankCodeCandidates(
+  inputCode: string,
+  metadataCodes: string[],
+  db: string,
+): Array<{ code: string; score: number }> {
+  const normalizedInput = normalizeSeriesCode(inputCode, db);
+  const scored = metadataCodes.map((code) => ({
+    code,
+    score: similarityScore(normalizeSeriesCode(code, db), normalizedInput),
+  }));
+  return scored.sort((a, b) => b.score - a.score);
+}
+
+function buildSeriesCodeHint(
+  unresolvedCodes: string[],
+  suggestions: Map<string, string[]>,
+): string {
+  const chunks: string[] = [
+    "Use exact SERIES_CODE values from boj_get_metadata (no DB prefix, no quotes).",
+  ];
+
+  for (const unresolved of unresolvedCodes) {
+    const candidates = suggestions.get(unresolved) ?? [];
+    if (candidates.length > 0) {
+      chunks.push(`'${unresolved}' => ${candidates.join(", ")}`);
+    }
+  }
+
+  return chunks.join(" ");
+}
+
 async function getDataCodeInternal(params: GetDataCodeParams): Promise<BojDataResponse> {
   return withRetryOnTransientError(async () => {
     const url = new URL(`${BASE_URL}/getDataCode`);
@@ -121,6 +220,98 @@ export async function getDataCode(params: GetDataCodeParams): Promise<BojDataRes
   try {
     return await getDataCodeInternal(preNormParams);
   } catch (error) {
+    if (error instanceof BojApiError && error.messageId === INVALID_INPUT_ID) {
+      const sanitizedCode = sanitizeSeriesCodeInput(preNormParams.code);
+      if (sanitizedCode && sanitizedCode !== preNormParams.code) {
+        return getDataCode({
+          ...params,
+          code: sanitizedCode,
+          startDate: preNormParams.startDate,
+          endDate: preNormParams.endDate,
+        });
+      }
+    }
+
+    if (error instanceof BojApiError && error.messageId === SERIES_CODE_NOT_FOUND_ID) {
+      try {
+        const metadataResponse = await getMetadata({ db: params.db, lang: params.lang });
+        const metadataCodes = (metadataResponse.RESULTSET ?? [])
+          .map((entry) => entry.SERIES_CODE?.trim())
+          .filter((code): code is string => Boolean(code));
+
+        if (metadataCodes.length === 0) {
+          throw error;
+        }
+
+        const requestedCodes = splitSeriesCodes(preNormParams.code);
+        const resolvedCodes: string[] = [];
+        const unresolvedCodes: string[] = [];
+        const suggestions = new Map<string, string[]>();
+        let hasAutoFix = false;
+
+        const metadataCodeSet = new Set(metadataCodes);
+
+        for (const requestedCode of requestedCodes) {
+          const normalizedRequestedCode = normalizeSeriesCode(requestedCode, params.db);
+
+          if (metadataCodeSet.has(requestedCode)) {
+            resolvedCodes.push(requestedCode);
+            continue;
+          }
+
+          const ranked = rankCodeCandidates(requestedCode, metadataCodes, params.db);
+          const top = ranked[0];
+          const second = ranked[1];
+
+          const highConfidenceExact = top && top.score >= 0.99;
+          const highConfidenceFuzzySmallDb =
+            normalizedRequestedCode.length >= 4 &&
+            metadataCodes.length <= 50 &&
+            top &&
+            top.score >= 0.45 &&
+            (!second || top.score - second.score >= 0.05);
+          const highConfidenceFuzzyRegularDb =
+            normalizedRequestedCode.length >= 4 &&
+            metadataCodes.length <= MAX_AUTOFIX_METADATA_SIZE &&
+            top &&
+            top.score >= 0.78 &&
+            (!second || top.score - second.score >= 0.12);
+          const highConfidenceFuzzy = highConfidenceFuzzySmallDb || highConfidenceFuzzyRegularDb;
+
+          if (highConfidenceExact || highConfidenceFuzzy) {
+            resolvedCodes.push(top.code);
+            hasAutoFix = hasAutoFix || top.code !== requestedCode;
+          } else {
+            unresolvedCodes.push(requestedCode);
+            suggestions.set(
+              requestedCode,
+              ranked.slice(0, MAX_SUGGESTIONS).map((candidate) => candidate.code),
+            );
+          }
+        }
+
+        if (unresolvedCodes.length === 0 && hasAutoFix) {
+          return getDataCodeInternal({
+            ...preNormParams,
+            code: resolvedCodes.join(","),
+          });
+        }
+
+        if (unresolvedCodes.length > 0) {
+          throw new BojApiError(
+            error.status,
+            error.messageId,
+            `${error.originalMessage} ${buildSeriesCodeHint(unresolvedCodes, suggestions)}`,
+          );
+        }
+      } catch (fallbackError) {
+        if (fallbackError instanceof BojApiError) {
+          throw fallbackError;
+        }
+        throw error;
+      }
+    }
+
     if (!(error instanceof BojApiError) || !DATE_ERROR_IDS.includes(error.messageId)) {
       throw error;
     }

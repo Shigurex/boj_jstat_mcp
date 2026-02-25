@@ -213,6 +213,7 @@ List all available BOJ statistical databases. No API call needed — uses static
 ### `boj_get_metadata`
 
 Get metadata (series codes, names, units, frequencies, layer structure) for a database.
+The response now shows only rows with a valid `SERIES_CODE`, excluding non-selectable header rows.
 
 | Parameter | Required | Description                    |
 | --------- | -------- | ------------------------------ |
@@ -223,6 +224,7 @@ Get metadata (series codes, names, units, frequencies, layer structure) for a da
 ### `boj_get_data_code`
 
 Fetch time series data by series code(s). Max 250 series / 60,000 data points per request.
+`code` must use exact `SERIES_CODE` values from `boj_get_metadata` (no DB prefix, no quote-delimited legacy formats). On invalid codes, the server returns close candidates and auto-retries when confidence is high.
 
 | Parameter       | Required | Description                                         |
 | --------------- | -------- | --------------------------------------------------- |
