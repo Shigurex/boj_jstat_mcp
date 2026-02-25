@@ -13,9 +13,10 @@ export const getMetadataSchema = {
     .number()
     .int()
     .positive()
+    .max(1000)
     .optional()
     .describe(
-      "Maximum number of series entries to return. Defaults to 200. Large databases (e.g. CO/Tankan has 168k entries) require this to avoid overwhelming responses.",
+      "Maximum number of series entries to return. Defaults to 200 (max: 1000). Large databases (e.g. CO/Tankan has 168k entries) should use smaller limits to avoid overwhelming responses.",
     ),
 };
 

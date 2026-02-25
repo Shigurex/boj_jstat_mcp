@@ -6,7 +6,7 @@ import { registerGetDataLayer } from "./tools/get-data-layer.js";
 
 export function createServer(): McpServer {
   const server = new McpServer({
-    name: "boj-mcp",
+    name: "boj-jstat-mcp",
     version: "0.1.0",
   });
 

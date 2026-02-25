@@ -1,10 +1,14 @@
-# boj-mcp
+# boj-jstat-mcp
 
 [日本銀行 時系列統計データ検索サイト](https://www.stat-search.boj.or.jp/)のAPI機能を利用するMCP（Model Context Protocol）サーバーです。
 
-金利、マネーサプライ、為替レート、短観、国際収支、物価指数など、40以上の日銀統計データベースにClaudeなどのAIアシスタントから直接アクセスできます。
+金利、マネーサプライ、為替レート、短観、国際収支、物価指数など、40以上の日銀統計データベースにClaude/CodexなどのAIアシスタントから直接アクセスできます。
 
 ## クイックスタート
+
+`git clone` なしでそのまま使えます。`npx -y boj-jstat-mcp@latest` を指定すると npm から取得して起動できます。
+
+> 注意（2026-02-25時点）: `boj-mcp@latest` は別プロジェクト（solved.ac向け）であり、このリポジトリの日銀MCPではありません。
 
 ### Claude Desktop
 
@@ -15,7 +19,7 @@
   "mcpServers": {
     "boj": {
       "command": "npx",
-      "args": ["-y", "boj-mcp"]
+      "args": ["-y", "boj-jstat-mcp@latest"]
     }
   }
 }
@@ -23,9 +27,51 @@
 
 ### Claude Code
 
+追加:
+
 ```bash
-claude mcp add boj -- npx -y boj-mcp
+claude mcp add boj -- npx -y boj-jstat-mcp@latest
 ```
+
+確認:
+
+```bash
+claude mcp list
+```
+
+削除:
+
+```bash
+claude mcp remove boj
+```
+
+### Codex CLI
+
+追加:
+
+```bash
+codex mcp add boj -- npx -y boj-jstat-mcp@latest
+```
+
+確認:
+
+```bash
+codex mcp list
+codex mcp get boj
+```
+
+削除:
+
+```bash
+codex mcp remove boj
+```
+
+## 使い方（推奨フロー）
+
+1. `boj_list_databases` でDB候補を絞る
+2. `boj_get_metadata` を `limit=20-50` 程度で呼び、系列コード/レイヤーを特定
+3. `boj_get_data_code` または `boj_get_data_layer` で本取得
+4. `NEXTPOSITION` が返ったら `startPosition` でページング
 
 ## 使用例
 
@@ -172,6 +218,7 @@ claude mcp add boj -- npx -y boj-mcp
 | ---------- | ---- | ---------------------------- |
 | `db`       | はい | DBコード（例：`CO`）         |
 | `lang`     | いいえ | `jp`（デフォルト）または `en` |
+| `limit`    | いいえ | 返却件数上限（デフォルト200、最大1000） |
 
 ### `boj_get_data_code` — 系列コード指定データ取得
 
@@ -200,9 +247,15 @@ claude mcp add boj -- npx -y boj-mcp
 | `endDate`       | いいえ | 終了期                                                  |
 | `startPosition` | いいえ | ページネーション（前回のNEXTPOSITION値）                |
 
+## 日付パラメータの仕様（重要）
+
+- BOJ API の仕様上、`startDate` / `endDate` は期種単位の指定です。
+- `YYYY-MM-DD` と `YYYYMMDD` を渡した場合、サーバー側で期種フォーマットへ正規化します。
+- `D`（日次）/`W`（週次）系列でも、BOJ API には `YYYYMM` 形式で問い合わせます（返却データ自体は日付単位）。
+
 ## レート制限
 
-BOJの「高頻度アクセスは避けてください」というガイドラインに準拠するため、トークンバケット方式のレートリミッター（容量5、毎秒1トークン補充）を内蔵しています。
+BOJの「高頻度アクセスは避けてください」というガイドラインに準拠するため、トークンバケット方式のレートリミッター（容量5、毎秒1トークン補充）を内蔵しています。並列リクエスト時も内部キューで制御し、過剰送信を防ぎます。
 
 ## 動作要件
 

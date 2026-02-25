@@ -24,7 +24,7 @@ export const getDataLayerSchema = {
     .string()
     .optional()
     .describe(
-      "Start date. Format depends on frequency: YYYY (annual), YYYYHH (semi-annual), YYYYQQ (quarterly), YYYYMM (monthly/weekly/daily)",
+      "Start date. Format depends on frequency: YYYY (annual), YYYYHH (semi-annual), YYYYQQ (quarterly), YYYYMM (monthly/weekly/daily period filter). YYYY-MM-DD and YYYYMMDD are auto-normalized.",
     ),
   endDate: z
     .string()

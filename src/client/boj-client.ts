@@ -30,6 +30,8 @@ const RETRYABLE_ERROR_IDS = [
 
 const RETRY_DELAY_MS = 3000;
 const MAX_RETRIES = 2;
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const COMPACT_DATE_RE = /^\d{8}$/;
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -74,6 +76,20 @@ function checkError(data: { STATUS: number; MESSAGEID: string; MESSAGE: string }
   }
 }
 
+function normalizeCommonDateInput(
+  date: string | undefined,
+  targetFormat: BojDateFormat,
+): string | undefined {
+  if (!date) return undefined;
+
+  const trimmed = date.trim();
+  if (!ISO_DATE_RE.test(trimmed) && !COMPACT_DATE_RE.test(trimmed)) {
+    return undefined;
+  }
+
+  return normalizeDateForBoj(trimmed, targetFormat) ?? undefined;
+}
+
 async function getDataCodeInternal(params: GetDataCodeParams): Promise<BojDataResponse> {
   return withRetryOnTransientError(async () => {
     const url = new URL(`${BASE_URL}/getDataCode`);
@@ -93,16 +109,14 @@ async function getDataCodeInternal(params: GetDataCodeParams): Promise<BojDataRe
 }
 
 export async function getDataCode(params: GetDataCodeParams): Promise<BojDataResponse> {
-  // Pre-normalize YYYY-MM-DD (never valid for BOJ API) to avoid first-request failure
+  // BOJ date filters generally use period-based formats (e.g. YYYYMM), so pre-normalize
+  // common day-based inputs (YYYY-MM-DD / YYYYMMDD) to reduce avoidable failed requests.
   const preNormParams = { ...params };
-  if (params.startDate && /^\d{4}-\d{2}-\d{2}$/.test(params.startDate.trim())) {
-    const n = normalizeDateForBoj(params.startDate, "YYYYMM");
-    if (n) preNormParams.startDate = n;
-  }
-  if (params.endDate && /^\d{4}-\d{2}-\d{2}$/.test(params.endDate.trim())) {
-    const n = normalizeDateForBoj(params.endDate, "YYYYMM");
-    if (n) preNormParams.endDate = n;
-  }
+  const preNormStart = normalizeCommonDateInput(params.startDate, "YYYYMM");
+  if (preNormStart) preNormParams.startDate = preNormStart;
+
+  const preNormEnd = normalizeCommonDateInput(params.endDate, "YYYYMM");
+  if (preNormEnd) preNormParams.endDate = preNormEnd;
 
   try {
     return await getDataCodeInternal(preNormParams);
@@ -162,14 +176,11 @@ async function getDataLayerInternal(params: GetDataLayerParams): Promise<BojData
 export async function getDataLayer(params: GetDataLayerParams): Promise<BojDataResponse> {
   const targetFormat = frequencyToDateFormat(params.frequency);
   const preNormParams = { ...params };
-  if (params.startDate && /^\d{4}-\d{2}-\d{2}$/.test(params.startDate.trim())) {
-    const n = normalizeDateForBoj(params.startDate, targetFormat);
-    if (n) preNormParams.startDate = n;
-  }
-  if (params.endDate && /^\d{4}-\d{2}-\d{2}$/.test(params.endDate.trim())) {
-    const n = normalizeDateForBoj(params.endDate, targetFormat);
-    if (n) preNormParams.endDate = n;
-  }
+  const preNormStart = normalizeCommonDateInput(params.startDate, targetFormat);
+  if (preNormStart) preNormParams.startDate = preNormStart;
+
+  const preNormEnd = normalizeCommonDateInput(params.endDate, targetFormat);
+  if (preNormEnd) preNormParams.endDate = preNormEnd;
 
   try {
     return await getDataLayerInternal(preNormParams);
