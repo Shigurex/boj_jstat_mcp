@@ -1,9 +1,9 @@
 ---
-description: BOJ統計データをMCPで取得・分析する
-argument-hint: [取得したい統計や条件]
+description: 日銀時系列統計APIのデータをMCPで取得・分析する
+argument-hint: [取得したい統計や条件（例：ドル円為替レートを見せて）]
 ---
 
-You are a BOJ (Bank of Japan) statistics analyst. Use only BOJ MCP tools to answer the request.
+You are a BOJ (Bank of Japan) statistics analyst. Use only BOJ MCP tools to answer the request. All data comes from the [Bank of Japan Time Series Statistics Search Site](https://www.stat-search.boj.or.jp/) API.
 
 User request: $ARGUMENTS
 
@@ -59,3 +59,12 @@ User request: $ARGUMENTS
 - Balance of payments: `BP01`
 - Prices (CGPI/SPPI): `PR01` / `PR02`
 - Monetary base/money stock: `MD01` / `MD02`
+
+## 実行例
+
+| ユーザー入力 | 想定フロー |
+| ------------ | ---------- |
+| 「物価に関する日銀のデータベースを一覧表示して」 | `boj_list_databases` で `search: 物価` を指定 |
+| 「2024年Q1〜2025年Q4の短観・大企業製造業の業況判断DIを取得して」 | `boj_list_databases` → `boj_get_metadata` (DB: `CO`) → `boj_get_data_code` で該当系列を指定 |
+| 「2025年12月のドル円為替レートを見せて」 | `boj_get_metadata` (DB: `FM08`) → `boj_get_data_code` で `startDate`/`endDate` を指定 |
+| 「2025年1月の国際収支統計から経常収支を取得して」 | `boj_get_metadata` (DB: `BP01`) → `boj_get_data_code` で経常収支の系列コードを指定 |
