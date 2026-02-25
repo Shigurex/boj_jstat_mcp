@@ -44,8 +44,22 @@ export function registerGetMetadata(server: McpServer): void {
           };
         }
 
-        const totalCount = metaObjects.length;
-        const displayObjects = metaObjects.slice(0, limit);
+        const seriesEntries = metaObjects.filter((m) => Boolean(m.SERIES_CODE?.trim()));
+        const headerOnlyCount = metaObjects.length - seriesEntries.length;
+
+        if (seriesEntries.length === 0) {
+          return {
+            content: [
+              {
+                type: "text" as const,
+                text: `Database: ${db} has no selectable SERIES_CODE entries.`,
+              },
+            ],
+          };
+        }
+
+        const totalCount = seriesEntries.length;
+        const displayObjects = seriesEntries.slice(0, limit);
         const isJa = !lang || lang === "jp";
 
         const lines = displayObjects.map((m) => {
@@ -74,7 +88,13 @@ export function registerGetMetadata(server: McpServer): void {
           totalCount > limit
             ? `\n[Showing ${limit} of ${totalCount} entries. Pass a higher limit or use boj_get_data_code/boj_get_data_layer to query specific series.]\n`
             : "";
-        const header = `Database: ${db} | Total entries: ${totalCount}\nGenerated: ${response.DATE}${truncationNote}\n`;
+        const headerNote =
+          headerOnlyCount > 0
+            ? `\n[Excluded ${headerOnlyCount} metadata header row(s) without SERIES_CODE. Use listed 'Code' values exactly in boj_get_data_code.]`
+            : "";
+        const header =
+          `Database: ${db} | Total series codes: ${totalCount}\n` +
+          `Generated: ${response.DATE}${truncationNote}${headerNote}\n`;
 
         return {
           content: [
