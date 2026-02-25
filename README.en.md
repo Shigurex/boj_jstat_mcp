@@ -1,10 +1,14 @@
-# boj-mcp
+# boj-jstat-mcp
 
 MCP (Model Context Protocol) server for the [Bank of Japan (BOJ) Time Series Statistics API](https://www.stat-search.boj.or.jp/).
 
-Access 40+ BOJ statistical databases — interest rates, money supply, FX rates, Tankan survey, balance of payments, price indices, and more — directly from AI assistants like Claude.
+Access 40+ BOJ statistical databases — interest rates, money supply, FX rates, Tankan survey, balance of payments, price indices, and more — directly from AI assistants like Claude or Codex.
 
 ## Quick Start
+
+You can use this without `git clone`. Use `npx -y boj-jstat-mcp@latest` and npm will download/run it on demand.
+
+> Note (as of 2026-02-25): `boj-mcp@latest` points to a different project (solved.ac), not this BOJ statistics server.
 
 ### Claude Desktop
 
@@ -15,7 +19,7 @@ Add to your `claude_desktop_config.json`:
   "mcpServers": {
     "boj": {
       "command": "npx",
-      "args": ["-y", "boj-mcp"]
+      "args": ["-y", "boj-jstat-mcp@latest"]
     }
   }
 }
@@ -23,9 +27,51 @@ Add to your `claude_desktop_config.json`:
 
 ### Claude Code
 
+Add:
+
 ```bash
-claude mcp add boj -- npx -y boj-mcp
+claude mcp add boj -- npx -y boj-jstat-mcp@latest
 ```
+
+Check:
+
+```bash
+claude mcp list
+```
+
+Remove:
+
+```bash
+claude mcp remove boj
+```
+
+### Codex CLI
+
+Add:
+
+```bash
+codex mcp add boj -- npx -y boj-jstat-mcp@latest
+```
+
+Check:
+
+```bash
+codex mcp list
+codex mcp get boj
+```
+
+Remove:
+
+```bash
+codex mcp remove boj
+```
+
+## Recommended Flow
+
+1. Run `boj_list_databases` to find candidate DBs.
+2. Run `boj_get_metadata` with `limit=20-50` to discover series codes/layers.
+3. Run `boj_get_data_code` or `boj_get_data_layer` for actual retrieval.
+4. If `NEXTPOSITION` is returned, pass it as `startPosition` for pagination.
 
 ## Usage Examples
 
@@ -172,6 +218,7 @@ Get metadata (series codes, names, units, frequencies, layer structure) for a da
 | --------- | -------- | ------------------------------ |
 | `db`      | Yes      | Database code (e.g. `CO`)      |
 | `lang`    | No       | `jp` (default) or `en`         |
+| `limit`   | No       | Max entries (default 200, max 1000) |
 
 ### `boj_get_data_code`
 
@@ -200,9 +247,15 @@ Fetch time series data by hierarchical layer. Supports wildcard `*`. Max 1,250 s
 | `endDate`       | No       | End date                                                     |
 | `startPosition` | No       | Pagination offset from previous `NEXTPOSITION`               |
 
+## Date Parameter Behavior (Important)
+
+- BOJ API date filters are period-based.
+- If you pass `YYYY-MM-DD` or `YYYYMMDD`, the server normalizes them to BOJ-compatible period formats.
+- For `D` (daily) and `W` (weekly) series, BOJ API filtering uses `YYYYMM` even though returned observations are daily/weekly dates.
+
 ## Rate Limiting
 
-This server includes a built-in rate limiter (token bucket: 5 capacity, 1 req/sec refill) to comply with BOJ's guidelines against high-frequency access.
+This server includes a built-in rate limiter (token bucket: 5 capacity, 1 req/sec refill) to comply with BOJ's guidelines against high-frequency access. Concurrent requests are also queued to avoid token over-issuance.
 
 ## Requirements
 

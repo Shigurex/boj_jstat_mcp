@@ -19,7 +19,7 @@ export const getDataCodeSchema = {
     .string()
     .optional()
     .describe(
-      "Start date. Format: YYYY (annual), YYYYHH (semi-annual), YYYYQQ (quarterly), YYYYMM (monthly). YYYY-MM-DD and YYYYMMDD are auto-converted to YYYYMM for monthly series (e.g. FM08 FX).",
+      "Start date. Format: YYYY (annual), YYYYHH (semi-annual), YYYYQQ (quarterly), YYYYMM (monthly/weekly/daily period filter). YYYY-MM-DD and YYYYMMDD are auto-converted to BOJ-compatible period format.",
     ),
   endDate: z
     .string()
